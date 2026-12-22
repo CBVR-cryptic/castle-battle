@@ -383,7 +383,7 @@ function armWalk(dt){
     }else h.prev=null;
   }
   if(n){push.divideScalar(n);push.y=Math.max(push.y,sink);vel.copy(push).divideScalar(dt||.016).clampLength(0,8);}
-  else{vel.y-=9.8*dt;push.copy(vel).multiplyScalar(dt);}
+  else{vel.y-=4*dt;push.copy(vel).multiplyScalar(dt);}
   const next=rig.position.clone().add(push);
   if(blocked(next)){next.x=rig.position.x;next.z=rig.position.z;vel.x=vel.z=0;}
   if(next.y<=REST){next.y=REST;vel.set(vel.x*.8,0,vel.z*.8);}
