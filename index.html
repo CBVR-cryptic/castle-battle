@@ -46,19 +46,28 @@ function model(parts){
 }
 const B=(w,h,d)=>new T.BoxGeometry(w,h,d),C=(a,b,h,n=8)=>new T.CylinderGeometry(a,b,h,n),
   K=(r,h,n=8)=>new T.ConeGeometry(r,h,n),S=r=>new T.IcosahedronGeometry(r,1);
+function H(x,z){
+  if(x>300)return 0;
+  const clamp=v=>Math.max(0,Math.min(1,v));let flat=clamp((Math.hypot(x,z)-11)/12);
+  for(let i=0;i<5;i++){const a=i/5*Math.PI*2;flat=Math.min(flat,clamp((Math.hypot(x-Math.sin(a)*110,z-Math.cos(a)*110)-17)/16));}
+  return flat*(2.6*Math.sin(x*.07)*Math.cos(z*.06)+1.4*Math.sin((x+z)*.11)+.3*Math.sin(x*.55)*Math.sin(z*.5));
+}
 function put(geo,x=0,z=0,parent=scene){const m=new T.Mesh(geo,paint);m.position.set(x,0,z);parent.add(m);return m;}
 
-const ground=new T.PlaneGeometry(260,260,64,64).toNonIndexed();ground.rotateX(-Math.PI/2);
+const ground=new T.PlaneGeometry(420,420,150,150).toNonIndexed();ground.rotateX(-Math.PI/2);
 {const col=[],c=new T.Color();for(let i=0;i<ground.attributes.position.count;i+=3){c.set([0x5f9446,0x69a04c,0x57893f][Math.random()*3|0]);for(let k=0;k<3;k++)col.push(c.r,c.g,c.b);}
 ground.setAttribute('color',new T.Float32BufferAttribute(col,3));}
+{const a=ground.attributes.position;for(let i=0;i<a.count;i++)a.setY(i,H(a.getX(i),a.getZ(i)));ground.computeVertexNormals();}
 put(ground);
 put(model([[C(5,7,.12,24),0xc9b36a],[C(1.2,1.4,.3,10),0x8f8a7a,0,.15,0]]));
-scene.fog=new T.Fog(0x8cc4e8,70,230);
+scene.fog=new T.Fog(0x8cc4e8,90,300);
 const decor=[];
-for(let i=0;i<450;i++){
-  const x=Math.random()*240-120,z=Math.random()*240-120;
-  if(i%5==0)decor.push([new T.DodecahedronGeometry(.2+Math.random()*.5),0x8d8d86,x,.15,z]);
-  else decor.push([K(.18,.5,4),i%9==1?0xf2d94e:0x7db955,x,.22,z]);
+for(let i=0;i<900;i++){
+  const x=Math.random()*380-190,z=Math.random()*380-190,y=H(x,z);
+  if(i%5==0)decor.push([new T.DodecahedronGeometry(.2+Math.random()*.5),0x8d8d86,x,y+.15,z]);
+  else if(i%11==1)decor.push([S(.55),0x3f7f35,x,y+.3,z],[S(.38),0x55772c,x+.5,y+.22,z+.2]);
+  else if(i%13==2)decor.push([C(.08,.1,.3,6),0xeae0c8,x,y+.15,z],[K(.26,.2,8),0xc4453a,x,y+.38,z]);
+  else decor.push([K(.18,.5,4),i%9==1?0xf2d94e:0x7db955,x,y+.22,z]);
 }
 for(let i=0;i<14;i++){const x=Math.random()*240-120,z=Math.random()*240-120,y=35+Math.random()*10;
   for(let k=0;k<3;k++)decor.push([S(3+Math.random()*2),0xffffff,x+k*4,y,z]);}
@@ -81,25 +90,25 @@ function unitModel(job,c,rank){
 }
 
 const teams=COL.map((c,i)=>{
-  const a=i/5*Math.PI*2,pos=V(Math.sin(a)*70,Math.cos(a)*70);
+  const a=i/5*Math.PI*2,pos=V(Math.sin(a)*110,Math.cos(a)*110);
   const t={i,c,pos,wood:60,units:[],walls:[],hp:600,medicWait:0,alive:true};
   t.crystal=new T.Mesh(new T.OctahedronGeometry(.9),new T.MeshPhongMaterial({color:c,emissive:c,emissiveIntensity:.35,shininess:90,flatShading:true}));
   t.crystal.scale.y=1.6;t.crystal.position.set(pos.x,2.2,pos.z);scene.add(t.crystal);
   put(model([[C(1,1.4,.8,8),0x77736a,0,.4,0]]),pos.x,pos.z);
   for(let k=0;k<8;k++){
-    const b=k/8*Math.PI*2,p=V(pos.x+Math.sin(b)*6,pos.z+Math.cos(b)*6);
+    const b=k/8*Math.PI*2,p=V(pos.x+Math.sin(b)*11,pos.z+Math.cos(b)*11);
     const q=[[C(.75,.85,3.8,10),0x8e8b82,-2.3,1.9,0],[K(1,1.2,10),c,-2.3,4.4,0],[B(.9,1.2,.06),c,0,1.8,.42],[B(.9,1.2,.06),c,0,1.8,-.42]];
     for(let y=0;y<5;y++)for(let x=0;x<4;x++)q.push([B(1.06,.57,.7+(x+y)%2*.08),[0x9d9a90,0x8b887f,0xaaa69b][(x*2+y)%3],-1.65+x*1.1,.3+y*.6,0]);
     for(let x=0;x<4;x++)q.push([B(.6,.5,.8),0x99958b,-1.5+x,3.25,0]);
-    const m=put(model(q),p.x,p.z);m.rotation.y=b;
+    const m=put(model(q),p.x,p.z);m.rotation.y=b;m.scale.set(1.83,1.4,1);
     t.walls.push({pos:p,hp:200,m,team:t,wall:true});
   }
   return t;
 });
 const trees=[];
-while(trees.length<160){
-  const p=V(Math.random()*200-100,Math.random()*200-100);
-  if(p.length()<9||teams.some(t=>t.pos.distanceTo(p)<12))continue;
+while(trees.length<260){
+  const p=V(Math.random()*340-170,Math.random()*340-170);p.y=H(p.x,p.z);
+  if(p.length()<9||teams.some(t=>Math.hypot(t.pos.x-p.x,t.pos.z-p.z)<18))continue;
   const g=new T.Group();g.position.copy(p);scene.add(g);
   put(treeModels[trees.length%3],0,0,g);g.rotation.y=Math.random()*6;
   trees.push({pos:p,g,hp:3,back:0});
@@ -109,7 +118,7 @@ function chopTree(tr){
   tr.g.visible=false;tr.back=60;return true;
 }
 const logs=[],logGeo=()=>model([[C(.14,.14,.8,8),0x8a5a2b,0,0,0,0,1.57]]);
-function dropLogs(p){for(let i=0;i<3;i++){const m=put(logGeo(),p.x+Math.random()*2-1,p.z+Math.random()*2-1);m.position.y=.15;logs.push({m,pos:m.position,life:60,held:null});}}
+function dropLogs(p){for(let i=0;i<3;i++){const m=put(logGeo(),p.x+Math.random()*2-1,p.z+Math.random()*2-1);m.position.y=H(m.position.x,m.position.z)+.15;logs.push({m,pos:m.position,life:60,held:null});}}
 function stash(l){
   if(player.bag>=20){msg='Your bag is full (20)';return false;}
   player.bag++;scene.remove(l.m);l.m.removeFromParent();logs.splice(logs.indexOf(l),1);msg='Bag '+player.bag+'/20';return true;
@@ -129,10 +138,10 @@ function release(h){
   const l=h.log;if(!l)return;h.log=null;l.held=null;
   const p=h.c.getWorldPosition(new T.Vector3()),head=cam.getWorldPosition(new T.Vector3()),f=cam.getWorldDirection(new T.Vector3()).setY(0).normalize();
   if(p.clone().sub(head).setY(0).dot(f)<-.05&&p.y>head.y-.7&&stash(l))return;
-  scene.add(l.m);l.pos.set(p.x,.15,p.z);
+  scene.add(l.m);l.pos.set(p.x,H(p.x,p.z)+.15,p.z);
 }
 {const g=teams[0].walls[0].m;g.material=paint.clone();g.material.transparent=true;g.material.opacity=.45;}
-const me=teams[0],player={team:me,xp:0,level:1,hp:100,cool:0,bag:0};
+const me=teams[0],player={pos:rig.position,team:me,xp:0,level:1,hp:100,cool:0,bag:0};
 rig.position.copy(me.pos).multiplyScalar(.95);rig.rotation.y=0;
 const held=new T.Group();held.position.set(.35,-.35,-.6);cam.add(held);cam.rotation.order='YXZ';
 let weapon=null,msg='',over=false,inBattle=false;
@@ -150,7 +159,7 @@ function hire(t,job){
   if(why){if(t==me)msg=why;return;}
   t.wood-=COST[job];
   const g=put(unitModel(job,t.c,'fighter'));
-  g.position.copy(t.pos).add(V(Math.random()*6-3,Math.random()*6-3));
+  g.position.copy(t.pos).add(V(Math.random()*8-4,Math.random()*8-4));g.scale.setScalar(.5);
   t.units.push({job,team:t,g,pos:g.position,hp:60,xp:0,level:1,cool:0,carry:false});
 }
 const tier=u=>u.level>=25?2:u.level>=10?1:0;
@@ -187,7 +196,7 @@ function walk(u,to,range,dt){
   const d=to.clone().sub(u.pos).setY(0),l=d.length();
   if(u.g&&l>.01)u.g.rotation.y=Math.atan2(-d.x,-d.z);
   if(l<=range)return true;
-  u.pos.addScaledVector(d,Math.min(1,dt*(u.job=='medic'?6:5)/l));return false;
+  u.pos.addScaledVector(d,Math.min(1,dt*(u.job=='medic'?6:5)/l));u.pos.y=H(u.pos.x,u.pos.z);return false;
 }
 const near=(p,list)=>list.reduce((a,b)=>!a||b.pos.distanceToSquared(p)<a.pos.distanceToSquared(p)?b:a,null);
 function think(u,dt){
@@ -212,7 +221,7 @@ function think(u,dt){
     const enemy=near(u.pos,foes);if(!enemy)return;
     const open=enemy.walls.find(w=>w.hp<=0);
     if(!open)tg=near(u.pos,enemy.walls);
-    else if(u.pos.distanceTo(enemy.pos)>6.5){walk(u,open.pos,.6,dt)&&walk(u,enemy.pos,3,dt);return;}
+    else if(u.pos.distanceTo(enemy.pos)>11.5){walk(u,open.pos,.6,dt)&&walk(u,enemy.pos,3,dt);return;}
     else tg=cores[enemy.i];
   }
   const p=tg==player?rig.position:tg.pos;
@@ -225,7 +234,7 @@ function think(u,dt){
 const shots=[];
 function tracer(a,b,c){
   const m=mesh(c,.08,.08,a.distanceTo(b),scene,0,0,0);
-  m.position.lerpVectors(a,b,.5).y=1.2;m.lookAt(b.x,1.2,b.z);shots.push({m,life:.12});
+  m.position.lerpVectors(a,b,.5).y=a.y+.6;m.lookAt(b.x,a.y+.6,b.z);shots.push({m,life:.12});
 }
 
 const W={spear:{range:4,dmg:20},axe:{range:2,dmg:26},sword:{range:2.8,dmg:20}};
@@ -245,7 +254,7 @@ function attack(){
   const targets=teams.filter(t=>t!=me&&t.alive).flatMap(t=>[...t.units,...t.walls.filter(w=>w.hp>0),cores[t.i]]);
   const hit=near(rig.position,targets.filter(x=>{
     const d=x.pos.clone().sub(rig.position).setY(0),l=d.length();
-    return l<s.range+(x.wall?1:.5)&&d.normalize().dot(fwd)>(weapon=='spear'?.85:.5);
+    return l<s.range+(x.wall?3:.5)&&d.normalize().dot(fwd)>(weapon=='spear'?.85:.5);
   }));
   if(hit){damage(hit,s.dmg+player.level*2,player);return;}
   const tr=near(rig.position,trees.filter(x=>{const d=x.pos.clone().sub(rig.position).setY(0);return x.hp>0&&d.length()<4&&d.normalize().dot(fwd)>.4;}));
@@ -254,7 +263,7 @@ function attack(){
 function repair(){
   if(!inBattle)return;
   const w=near(rig.position,me.walls.filter(w=>w.hp<200));
-  if(!w||w.pos.distanceTo(rig.position)>4){msg='Stand by a damaged wall';return;}
+  if(!w||w.pos.distanceTo(rig.position)>6){msg='Stand by a damaged wall';return;}
   if(me.wood<10){msg='Need 10 wood';return;}
   me.wood-=10;if(w.hp<=0)scene.add(w.m);
   w.hp=Math.min(200,Math.max(w.hp,0)+60);gain(player,8);
@@ -348,8 +357,7 @@ function vrInput(){
     const g=src.gamepad,h=src.handedness;if(!g)continue;
     const hand=hands.find(x=>x.c.side==h);
     if(hand){const grip=!!g.buttons[1]?.pressed;if(grip&&!hand.log&&!hand.grip)grab(hand);if(!grip)release(hand);hand.grip=grip;}
-    if(hand&&hand.c.hand)bend(hand.c.hand,g.buttons[0]?.value||0,g.buttons[4]?.pressed?1:0);
-    const press=(i,fn)=>{const k=h+i,on=g.buttons[i]?.pressed;if(on&&!was[k])fn();was[k]=on;};
+        const press=(i,fn)=>{const k=h+i,on=g.buttons[i]?.pressed;if(on&&!was[k])fn();was[k]=on;};
     if(h=='left'){
       const up=(g.axes[3]||0)<-.7;if(up&&!was.up)hire(me,'fighter');was.up=up;press(3,()=>hire(me,'lumber'));press(4,collect);press(5,()=>hire(me,'medic'));
     }else{
@@ -361,25 +369,9 @@ function vrInput(){
 
 let REST=-1.25,calibrated=false;const vel=new T.Vector3(),hands=[0,1].map(i=>{
   const c=ren.xr.getController(i);rig.add(c);
-  c.addEventListener('connected',e=>{c.side=e.data.handedness;if(!c.hand){c.hand=handModel(c.side=='left'?1:-1);c.add(c.hand);}if(c.side=='right'){c.add(held);held.position.set(0,0,0)}});
+  c.addEventListener('connected',e=>{c.side=e.data.handedness;if(!c.hand){c.hand=put(model([[S(.085),0x9a9a9a]]),0,0,c);}if(c.side=='right'){c.add(held);held.position.set(0,0,0)}});
   return {c,prev:null};
 });
-function handModel(side){
-  const skin=0xe3ac84,P=(r,len)=>new T.CapsuleGeometry(r,len,3,8);
-  const palm=put(model([[S(.05).scale(1,.5,1.15),skin,0,0,.01],[P(.032,.1),skin,0,0,.11,1.57],[C(.042,.042,.04,10),0x6b4a2b,0,0,.17,1.57]]));
-  const joint=(parent,r,len,x,y,z)=>{const m=put(model([[P(r,len),skin,0,0,-len/2,1.57]]),0,0,parent);m.position.set(x,y,z);return m;};
-  palm.fingers=[.045,.065,.06,.042].map((len,i)=>{
-    const root=joint(palm,.0115,len*.55,(i-1.5)*.025*side,0,-.042);
-    return [root,joint(root,.0108,len*.45,0,0,-len*.55)];
-  });
-  palm.thumb=joint(palm,.015,.05,.042*side,-.008,.012);
-  palm.thumb.rotation.order='YXZ';palm.side=side;
-  bend(palm,0,0);return palm;
-}
-function bend(hand,four,thumb){
-  for(const f of hand.fingers)for(const j of f)j.rotation.x=-1.4*four;
-  hand.thumb.rotation.y=-hand.side*(.75-.95*thumb);hand.thumb.rotation.x=-.8*thumb;
-}
 function blocked(n){return teams.some(t=>t!=me&&t.walls.some(w=>w.hp>0&&Math.hypot(w.pos.x-n.x,w.pos.z-n.z)<1.8))}
 function solids(p,old,pad){
   let hit=null;
@@ -392,7 +384,7 @@ function solids(p,old,pad){
     if(w.hp<=0||(t==me&&i==0))continue;
     const a=w.m.rotation.y,c=Math.cos(a),n=Math.sin(a),dx=p.x-w.pos.x,dz=p.z-w.pos.z;
     const lx=dx*c-dz*n,lz=dx*n+dz*c,d=.45+pad;
-    if(Math.abs(lx)>2.45||Math.abs(lz)>d||p.y>3.4)continue;
+    if(Math.abs(lx)>4.5||Math.abs(lz)>d||p.y>4.8)continue;
     const side=Math.sign((old.x-w.pos.x)*n+(old.z-w.pos.z)*c)||1,out=side*d-lz;
     p.x+=out*n;p.z+=out*c;hit=new T.Vector3(n*side,0,c*side);
   }
@@ -403,31 +395,33 @@ function armWalk(dt){
   const headAt=()=>cam.position.clone().applyQuaternion(rig.quaternion).add(rig.position),before=headAt();
   const walkBy=new T.Vector3();let n=0;
   vel.y-=13*dt;
+  const fl=REST+H(before.x,before.z);
   for(const h of hands){
     h.t=(h.t||0)-dt;
     const p=h.c.position,v=h.last?p.clone().sub(h.last).divideScalar(dt||.016).applyQuaternion(rig.quaternion):new T.Vector3();
     h.last=p.clone();
     if(!h.c.visible)continue;
     const w=p.clone().applyQuaternion(rig.quaternion).add(rig.position),solid=w.clone();
-    const wall=solids(solid,before,.08),floor=w.y<.25,speed=v.length();
+    const wall=solids(solid,before,.08),floor=w.y-H(w.x,w.z)<.25,speed=v.length();
     
-    if(solid.y<.06)solid.y=.06;
+    solid.y=Math.max(solid.y,H(solid.x,solid.z)+.06);
     if(h.c.hand){h.c.updateWorldMatrix(true,false);h.c.hand.position.copy(h.c.worldToLocal(solid));}
     if(floor){walkBy.x-=v.x*dt;walkBy.z-=v.z*dt;n++;}
     if(h.t>0)continue;
     const flatSpeed=Math.hypot(v.x,v.z);
     if(floor&&(v.y<-.15||flatSpeed>.5)){
       const up=Math.min(8,4.3+Math.max(0,speed-.5)*1.3);
-      vel.set(vel.x*.4-v.x*2.2,Math.max(vel.y,up),vel.z*.4-v.z*2.2);h.t=.2;
+      const aim=Math.max(.3,Math.min(1,Math.max(0,-v.y)/(speed||1))),push=up*(1-aim)/(flatSpeed||1);
+      vel.set(vel.x*.4-v.x*(2.2+push),Math.max(vel.y,up*aim),vel.z*.4-v.z*(2.2+push));h.t=.2;
     }else if(wall&&speed>.15&&v.dot(wall)<0){
       vel.copy(wall).multiplyScalar(1.5+speed).setY(Math.min(6,2+speed));h.t=.25;
     }
   }
   const h2=Math.hypot(vel.x,vel.z);if(h2>9){vel.x*=9/h2;vel.z*=9/h2;}
   rig.position.addScaledVector(vel,dt);
-  if(n&&rig.position.y<=REST+.05)rig.position.add(walkBy.divideScalar(n));
-  if(rig.position.y<=REST&&vel.y<=0){rig.position.y=REST;vel.set(vel.x*.93,0,vel.z*.93);}
-  const head=headAt(),fixed=head.clone();fixed.y=rig.position.y-REST;
+  if(n&&rig.position.y<=fl+.05)rig.position.add(walkBy.divideScalar(n));
+  if(rig.position.y<=fl){rig.position.y=fl;if(vel.y<=0)vel.set(vel.x*.93,0,vel.z*.93);}
+  const head=headAt(),fixed=head.clone();fixed.y=rig.position.y-REST-H(head.x,head.z);
   const flat=fixed.clone();
   if(solids(fixed,before,.25)){rig.position.x+=fixed.x-flat.x;rig.position.z+=fixed.z-flat.z;vel.x=vel.z=0;}
 }
@@ -444,7 +438,7 @@ ren.setAnimationLoop(ms=>{
     if(ren.xr.isPresenting)armWalk(dt);else if(!blocked(next))rig.position.copy(next);
     if(!inBattle)lobby(dt);else{
     trees.forEach(tr=>{if(tr.hp<=0&&(tr.back-=dt)<=0){tr.hp=3;tr.g.visible=true;tr.g.scale.y=1;}});
-    if(player.bag&&Math.hypot(rig.position.x-me.pos.x,rig.position.z-me.pos.z)<6){me.wood+=player.bag;msg='Stored '+player.bag+' wood';player.bag=0;}
+    if(player.bag&&Math.hypot(rig.position.x-me.pos.x,rig.position.z-me.pos.z)<11){me.wood+=player.bag;msg='Stored '+player.bag+' wood';player.bag=0;}
     teams.forEach(t=>t.crystal.rotation.y+=dt);
     logs.slice().forEach(l=>{if(!l.held&&(l.life-=dt)<0){scene.remove(l.m);logs.splice(logs.indexOf(l),1);}});
     botT+=dt;
