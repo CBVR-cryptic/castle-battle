@@ -131,6 +131,7 @@ function release(h){
   if(p.clone().sub(head).setY(0).dot(f)<-.05&&p.y>head.y-.7&&stash(l))return;
   scene.add(l.m);l.pos.set(p.x,.15,p.z);
 }
+{const g=teams[0].walls[0].m;g.material=paint.clone();g.material.transparent=true;g.material.opacity=.45;}
 const me=teams[0],player={team:me,xp:0,level:1,hp:100,cool:0,bag:0};
 rig.position.copy(me.pos).multiplyScalar(.95);rig.rotation.y=0;
 const held=new T.Group();held.position.set(.35,-.35,-.6);cam.add(held);cam.rotation.order='YXZ';
@@ -372,37 +373,52 @@ function handModel(side){
   return model(q);
 }
 function blocked(n){return teams.some(t=>t!=me&&t.walls.some(w=>w.hp>0&&Math.hypot(w.pos.x-n.x,w.pos.z-n.z)<1.8))}
-const launch=new T.Vector3();let air=0;
+function solids(p,old,pad){
+  let hit=null;
+  if(!inBattle){
+    const x=Math.max(LX-6.7+pad,Math.min(LX+6.7-pad,p.x)),z=Math.max(-3.7+pad,Math.min(7.7-pad,p.z));
+    if(x!=p.x||z!=p.z){hit=new T.Vector3(x-p.x,0,z-p.z).normalize();p.x=x;p.z=z;}
+    return hit;
+  }
+  for(const t of teams)for(const [i,w] of t.walls.entries()){
+    if(w.hp<=0||(t==me&&i==0))continue;
+    const a=w.m.rotation.y,c=Math.cos(a),n=Math.sin(a),dx=p.x-w.pos.x,dz=p.z-w.pos.z;
+    const lx=dx*c-dz*n,lz=dx*n+dz*c,d=.45+pad;
+    if(Math.abs(lx)>2.45||Math.abs(lz)>d||p.y>3.4)continue;
+    const side=Math.sign((old.x-w.pos.x)*n+(old.z-w.pos.z)*c)||1,out=side*d-lz;
+    p.x+=out*n;p.z+=out*c;hit=new T.Vector3(n*side,0,c*side);
+  }
+  return hit;
+}
 function armWalk(dt){
-  launch.multiplyScalar(.85);air-=dt;
+  if(!calibrated&&cam.position.y>.5){REST=.35-cam.position.y;calibrated=true;rig.position.y=REST;}
+  const headAt=()=>cam.position.clone().applyQuaternion(rig.quaternion).add(rig.position),before=headAt();
+  const walkBy=new T.Vector3();let n=0;
+  vel.y-=9.8*dt;
   for(const h of hands){
-    const p=h.c.position,v=h.last?p.clone().sub(h.last).divideScalar(dt||.016):new T.Vector3();h.last=p.clone();
-    const y=rig.position.y+p.y;
-    if(h.c.visible&&air<=0&&y<.2&&v.y<-.35){
-      v.applyQuaternion(rig.quaternion);
-      vel.set(-v.x*2,0,-v.z*2).clampLength(0,9);vel.y=Math.min(8,3.8-v.y*1.4);
-      air=.5;launch.set(0,0,0);hands.forEach(q=>q.prev=null);
-      h.c.userData.buzz=true;
+    h.t=(h.t||0)-dt;
+    const p=h.c.position,v=h.last?p.clone().sub(h.last).divideScalar(dt||.016).applyQuaternion(rig.quaternion):new T.Vector3();
+    h.last=p.clone();
+    if(!h.c.visible)continue;
+    const w=p.clone().applyQuaternion(rig.quaternion).add(rig.position),solid=w.clone();
+    const wall=solids(solid,before,.08),floor=w.y<.15,speed=v.length();
+    if(solid.y<.06)solid.y=.06;
+    if(h.c.hand){h.c.updateWorldMatrix(true,false);h.c.hand.position.copy(h.c.worldToLocal(solid));}
+    if(floor){walkBy.x-=v.x*dt;walkBy.z-=v.z*dt;n++;}
+    if(h.t>0||speed<.15)continue;
+    if(floor&&v.y<.15){
+      vel.set(-v.x*2,Math.min(7,Math.max(vel.y,2+speed*1.4)),-v.z*2);h.t=.25;
+    }else if(wall&&v.dot(wall)<0){
+      vel.copy(wall).multiplyScalar(1.5+speed).setY(Math.min(6,2+speed));h.t=.25;
     }
   }
-  if(!calibrated&&cam.position.y>.5){REST=.35-cam.position.y;calibrated=true;rig.position.y=REST;}
-  const push=new T.Vector3();let n=0,sink=0;
-  for(const h of hands){
-    const off=h.c.position.clone().applyQuaternion(rig.quaternion),y=rig.position.y+off.y;
-    if(air<=0&&h.c.visible&&y<.05){
-      if(h.prev){push.add(h.prev.clone().sub(h.c.position).applyQuaternion(rig.quaternion));n++;sink=Math.max(sink,-y);}
-      h.prev=h.c.position.clone();
-    }else h.prev=null;
-  }
-  if(n){push.divideScalar(n);push.y=Math.max(push.y,sink,0);vel.copy(push).divideScalar(dt||.016).clampLength(0,8);
-    if(vel.y>launch.y)launch.copy(vel);}
-  else{
-    if(launch.y>.5){vel.copy(launch);vel.y=Math.min(5,launch.y*1.5);launch.set(0,0,0);}
-    vel.y-=9.8*dt;push.copy(vel).multiplyScalar(dt);}
-  const next=rig.position.clone().add(push);
-  if(blocked(next)){next.x=rig.position.x;next.z=rig.position.z;vel.x=vel.z=0;}
-  if(next.y<=REST&&vel.y<=0){next.y=REST;vel.set(vel.x*.8,0,vel.z*.8);}
-  rig.position.copy(next);
+  const h2=Math.hypot(vel.x,vel.z);if(h2>9){vel.x*=9/h2;vel.z*=9/h2;}
+  rig.position.addScaledVector(vel,dt);
+  if(n&&rig.position.y<=REST+.05)rig.position.add(walkBy.divideScalar(n));
+  if(rig.position.y<=REST&&vel.y<=0){rig.position.y=REST;vel.set(vel.x*.85,0,vel.z*.85);}
+  const head=headAt(),fixed=head.clone();fixed.y=rig.position.y-REST;
+  const flat=fixed.clone();
+  if(solids(fixed,before,.25)){rig.position.x+=fixed.x-flat.x;rig.position.z+=fixed.z-flat.z;vel.x=vel.z=0;}
 }
 let last=0,botT=0,hillT=0;
 ren.setAnimationLoop(ms=>{
