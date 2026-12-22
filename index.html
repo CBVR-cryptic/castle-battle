@@ -378,9 +378,9 @@ function armWalk(dt){
   for(const h of hands){
     const p=h.c.position,v=h.last?p.clone().sub(h.last).divideScalar(dt||.016):new T.Vector3();h.last=p.clone();
     const y=rig.position.y+p.y;
-    if(h.c.visible&&air<=0&&y<.2&&v.y<-.9){
+    if(h.c.visible&&air<=0&&y<.2&&v.y<-.35){
       v.applyQuaternion(rig.quaternion);
-      vel.set(-v.x*1.5,0,-v.z*1.5).clampLength(0,6);vel.y=Math.min(4.5,2.5-v.y*.8);
+      vel.set(-v.x*2,0,-v.z*2).clampLength(0,9);vel.y=Math.min(8,3.8-v.y*1.4);
       air=.5;launch.set(0,0,0);hands.forEach(q=>q.prev=null);
       h.c.userData.buzz=true;
     }
@@ -397,8 +397,8 @@ function armWalk(dt){
   if(n){push.divideScalar(n);push.y=Math.max(push.y,sink,0);vel.copy(push).divideScalar(dt||.016).clampLength(0,8);
     if(vel.y>launch.y)launch.copy(vel);}
   else{
-    if(launch.y>.5){vel.copy(launch);vel.y=Math.min(3.5,launch.y*1.3);launch.set(0,0,0);}
-    vel.y-=4*dt;push.copy(vel).multiplyScalar(dt);}
+    if(launch.y>.5){vel.copy(launch);vel.y=Math.min(5,launch.y*1.5);launch.set(0,0,0);}
+    vel.y-=9.8*dt;push.copy(vel).multiplyScalar(dt);}
   const next=rig.position.clone().add(push);
   if(blocked(next)){next.x=rig.position.x;next.z=rig.position.z;vel.x=vel.z=0;}
   if(next.y<=REST&&vel.y<=0){next.y=REST;vel.set(vel.x*.8,0,vel.z*.8);}
