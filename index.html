@@ -372,14 +372,24 @@ function handModel(side){
   return model(q);
 }
 function blocked(n){return teams.some(t=>t!=me&&t.walls.some(w=>w.hp>0&&Math.hypot(w.pos.x-n.x,w.pos.z-n.z)<1.8))}
-const launch=new T.Vector3();
+const launch=new T.Vector3();let air=0;
 function armWalk(dt){
-  launch.multiplyScalar(.85);
+  launch.multiplyScalar(.85);air-=dt;
+  for(const h of hands){
+    const p=h.c.position,v=h.last?p.clone().sub(h.last).divideScalar(dt||.016):new T.Vector3();h.last=p.clone();
+    const y=rig.position.y+p.y;
+    if(h.c.visible&&air<=0&&y<.2&&v.y<-.9){
+      v.applyQuaternion(rig.quaternion);
+      vel.set(-v.x*1.5,0,-v.z*1.5).clampLength(0,6);vel.y=Math.min(4.5,2.5-v.y*.8);
+      air=.5;launch.set(0,0,0);hands.forEach(q=>q.prev=null);
+      h.c.userData.buzz=true;
+    }
+  }
   if(!calibrated&&cam.position.y>.5){REST=.35-cam.position.y;calibrated=true;rig.position.y=REST;}
   const push=new T.Vector3();let n=0,sink=0;
   for(const h of hands){
     const off=h.c.position.clone().applyQuaternion(rig.quaternion),y=rig.position.y+off.y;
-    if(h.c.visible&&y<.05){
+    if(air<=0&&h.c.visible&&y<.05){
       if(h.prev){push.add(h.prev.clone().sub(h.c.position).applyQuaternion(rig.quaternion));n++;sink=Math.max(sink,-y);}
       h.prev=h.c.position.clone();
     }else h.prev=null;
