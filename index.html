@@ -372,7 +372,9 @@ function handModel(side){
   return model(q);
 }
 function blocked(n){return teams.some(t=>t!=me&&t.walls.some(w=>w.hp>0&&Math.hypot(w.pos.x-n.x,w.pos.z-n.z)<1.8))}
+const launch=new T.Vector3();
 function armWalk(dt){
+  launch.multiplyScalar(.85);
   if(!calibrated&&cam.position.y>.5){REST=.35-cam.position.y;calibrated=true;rig.position.y=REST;}
   const push=new T.Vector3();let n=0,sink=0;
   for(const h of hands){
@@ -382,11 +384,14 @@ function armWalk(dt){
       h.prev=h.c.position.clone();
     }else h.prev=null;
   }
-  if(n){push.divideScalar(n);push.y=Math.max(push.y,sink);vel.copy(push).divideScalar(dt||.016).clampLength(0,8);}
-  else{vel.y-=4*dt;push.copy(vel).multiplyScalar(dt);}
+  if(n){push.divideScalar(n);push.y=Math.max(push.y,sink,0);vel.copy(push).divideScalar(dt||.016).clampLength(0,8);
+    if(vel.y>launch.y)launch.copy(vel);}
+  else{
+    if(launch.y>.5){vel.copy(launch);vel.y=Math.min(3.5,launch.y*1.3);launch.set(0,0,0);}
+    vel.y-=4*dt;push.copy(vel).multiplyScalar(dt);}
   const next=rig.position.clone().add(push);
   if(blocked(next)){next.x=rig.position.x;next.z=rig.position.z;vel.x=vel.z=0;}
-  if(next.y<=REST){next.y=REST;vel.set(vel.x*.8,0,vel.z*.8);}
+  if(next.y<=REST&&vel.y<=0){next.y=REST;vel.set(vel.x*.8,0,vel.z*.8);}
   rig.position.copy(next);
 }
 let last=0,botT=0,hillT=0;
